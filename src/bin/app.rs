@@ -10,7 +10,13 @@ async fn main() -> Result<()> {
     let databbase = russenger_app::db().await?;
     App::init(databbase, page_access_token, facebook_api_version, None)
         .await?
-        .attach(Router::new().add("/", routes::hello_world))
+        .attach(
+            Router::new()
+                .add("/", routes::index)
+                .add("/register", routes::register)
+                .add("/choose-color", routes::choose_color)
+                .add("/display-color", routes::display_color),
+        )
         .launch()
         .await?;
     Ok(())

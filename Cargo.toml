@@ -13,18 +13,18 @@ categories = ["web-programming", "api-bindings"]
 
 [dependencies.rusql-alchemy]
 path = "../rusql-alchemy/rusql-alchemy"
-features = ["turso"]
+features = ["sqlite"]
 default-features = false
 
 
 [dependencies.rusql-alchemy-migration]
 path = "../rusql-alchemy/rusql-alchemy-migration"
-features = ["turso"]
+features = ["sqlite"]
 default-features = false
 
 
 [dependencies]
-russenger = { path = "russenger", features = ["turso"] }
+russenger = { path = "russenger", features = ["sqlite"] }
 sqlx = "0.9"
 tokio = "1.55.0"
 

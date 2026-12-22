@@ -8,7 +8,7 @@ documentation = "https://docs.rs/russenger/latest/russenger/"
 authors = ["FITAHIANA Nomeniavo Joe <24nomeniavo@gmail.com>"]
 keywords = ["facebook", "bot", "messenger", "rust"]
 categories = ["web-programming", "api-bindings"]
-
+exclude = ["template/**"]
 
 [features]
 default = ["sqlite"]
@@ -32,9 +32,6 @@ sqlx = "0.9"
 # Serialization and Templating
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0.140"
-
-# Environment and Configuration
-dotenv = "0.15.0"
 
 # Orm
 rusql-alchemy = { git = "https://github.com/j03-dev/rusql-alchemy", default-features = false }

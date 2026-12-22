@@ -1,0 +1,5 @@
+[template]
+cargo_generate_version = ">=0.18.0"
+
+[placeholders]
+database = { type = "array", prompt = "select database", choices = ["turso", "postgress", "sqlite"], default = ["sqlite"] }

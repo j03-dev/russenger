@@ -1,8 +1,7 @@
 [package]
-name = "russenger-app"
-version = "0.1.0"
-edition = "2024"
-publish = false
+name = "russenger"
+version = "0.3.1"
+edition = "2021"
 description = "A Rust library designed to simplify the handling of Facebook Messenger webhook responses."
 license = "Apache-2.0"
 documentation = "https://docs.rs/russenger/latest/russenger/"
@@ -11,33 +10,18 @@ keywords = ["facebook", "bot", "messenger", "rust"]
 categories = ["web-programming", "api-bindings"]
 
 
-[dependencies.rusql-alchemy]
-path = "../rusql-alchemy/rusql-alchemy"
-features = ["sqlite"]
-default-features = false
-
-
-[dependencies.rusql-alchemy-migration]
-path = "../rusql-alchemy/rusql-alchemy-migration"
-features = ["sqlite"]
-default-features = false
-
+[features]
+default = ["sqlite"]
+sqlite = ["rusql-alchemy/sqlite"]
+postgres = ["rusql-alchemy/postgres"]
+mysql = ["rusql-alchemy/mysql"]
+turso = ["rusql-alchemy/turso"]
 
 [dependencies]
-russenger = { path = "russenger", features = ["sqlite"] }
-sqlx = "0.9"
-tokio = "1.55.0"
-
-
-[workspace]
-resolver = "2"
-members = ["russenger"]
-
-[workspace.dependencies]
 # Web framework and HTTP handling
 actix-web = "4"
 actix-files = "0.7.10"
-reqwest = "0.13.5"
+reqwest = { version = "0.13.5", features = ["json"] }
 
 # Async utilities
 tokio = "1.55.0"
@@ -46,7 +30,7 @@ tokio = "1.55.0"
 sqlx = "0.9"
 
 # Serialization and Templating
-serde = "1.0"
+serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0.140"
 
 # Environment and Configuration

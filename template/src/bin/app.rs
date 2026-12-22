@@ -1,13 +1,13 @@
 use russenger::prelude::*;
 use std::env;
 
-use russenger_app::routes;
+use {{project-name}}::routes;
 
 #[tokio::main]
 async fn main() -> Result<()> {
     let facebook_api_version = env::var("FACEBOOK_API_VERSION").ok();
     let page_access_token = env::var("PAGE_ACCESS_TOKEN").expect("cannot find 'PAGE_ACCESS_TOKEN'");
-    let databbase = russenger_app::db().await?;
+    let databbase = {{project-name}}::db().await?;
     App::init(databbase, page_access_token, facebook_api_version, None)
         .await?
         .attach(

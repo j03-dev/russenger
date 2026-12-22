@@ -1,0 +1,23 @@
+[package]
+name = "{{project-name}}"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies.rusql-alchemy]
+git = "https://github.com/j03-dev/rusql-alchemy"
+features = ["{{database}}"]
+default-features = false
+
+[dependencies.rusql-alchemy-migration]
+git = "https://github.com/j03-dev/rusql-alchemy"
+features = ["{{database}}"]
+default-features = false
+
+[dependencies.russenger]
+git = "https://github.com/j03-dev/russenger"
+features = ["{{database}}"]
+default-features = false
+
+[dependencies]
+sqlx = "0.9"
+tokio = "1.55.0"

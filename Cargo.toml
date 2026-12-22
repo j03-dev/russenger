@@ -37,4 +37,4 @@ serde_json = "1.0.140"
 dotenv = "0.15.0"
 
 # Orm
-rusql-alchemy = { path = "../rusql-alchemy/rusql-alchemy", default-features = false }
+rusql-alchemy = { git = "https://github.com/j03-dev/rusql-alchemy", default-features = false }

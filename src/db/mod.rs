@@ -1,55 +1,20 @@
-//! The `query` module provides utilities for handling queries.
-//! The `Query` struct represents a database query. It includes a `DB` enum that represents the database connection.
+//! Database access for Russenger.
 //!
-//! ## new Method
+//! [`Db`] wraps a `rusql_alchemy` connection. The user action path is managed
+//! internally by the webhook handlers, while the public `conn` field is
+//! available for custom models and the `rusql_alchemy` ORM.
 //!
-//! The `new` method establishes a connection to the database and returns a new `Query` with the established connection.
-//!
-//! ## migrate Method
-//!
-//! The `migrate` method creates a new table `russenger_user` in the database. It returns a boolean indicating whether the operation was successful.
-//!
-//! ## create Method
-//!
-//! The `create` method inserts a new user into the `russenger_user` table. It takes a user ID as an argument and returns a boolean indicating whether the operation was successful.
-//!
-//! ## set_action Method
-//!
-//! The `set_action` method updates the action of a user in the `russenger_user` table. It takes a user ID and an action as arguments and returns a boolean indicating whether the operation was successful.
-//!
-//! ## Examples
+//! # Examples
 //!
 //! ```rust
 //! use russenger::prelude::*;
 //!
 //! async fn index(res: Res, req: Req) -> Result<()> {
-//!     res.send(TextModel::new(&req.user, "What is your name: ")).await?;
-//!     res.redirect("/get_user_input").await?;
-//!
-//!     Ok(())
-//! }
-//!
-//! async fn get_user_input(res: Res, req: Req) -> Result<()> {
-//!     let username: String = req.data.get_value()?;
-//!     res.send(TextModel::new(&req.user, &format!("Hello : {username}"))).await?;
-//!     index(res, req).await?; // go back to index Action
-//!
-//!     Ok(())
-//! }
-//!
-//! #[tokio::main]
-//! async fn main() -> Result<()> {
-//!     App::init().await?
-//!         .attach(router![
-//!             ("/index", index),
-//!             ("/get_user_input", get_user_input)
-//!         ])
-//!         .launch()
-//!         .await?;
+//!     res.send(TextModel::new(&req.user, "Choose an option")).await?;
+//!     res.redirect("/next").await?;
 //!     Ok(())
 //! }
 //! ```
-//!
 pub mod models;
 
 use models::RussengerUser;
@@ -57,37 +22,25 @@ use rusql_alchemy::prelude::*;
 
 use crate::error::Result;
 
-/// The `Query` struct represents a database query.
+/// The application's database handle.
 ///
-/// This struct is used to interact with the database. It contains a `db` field, which is an instance of the `DB` enum that represents the database connection.
-///
-/// # Fields
-///
-/// * `db`: The database connection. This is an instance of the `DB` enum.
-///
-/// # Methods
-///
-/// * `new`: This method creates a new `Query`. It establishes a connection to the database and returns a `Query` with the established connection.
-/// * `migrate`: This method creates a new table `russenger_user` in the database. It returns a boolean indicating whether the operation was successful.
-/// * `create`: This method inserts a new user into the `russenger_user` table. It takes a user ID as an argument and returns a boolean indicating whether the operation was successful.
-/// * `set_action`: This method updates the action of a user in the `russenger_user` table. It takes a user ID and an action as arguments and returns a boolean indicating whether the operation was successful.
+/// The `conn` field is public so custom models can use the `rusql_alchemy` ORM
+/// directly. User action-path helpers are internal to Russenger.
 #[derive(Clone)]
-pub struct Query {
+pub struct Db {
     pub conn: Connection,
 }
 
-/// Represents a query object used for database operations.
-impl Query {
-    /// Creates a new record in the database.
+/// Represents a database handle used for database operations.
+impl Db {
+    /// Creates a new user record if it does not already exist.
     ///
-    /// # Arguments
+    /// Used internally when a webhook event is received.
     ///
-    /// * `user_id` - The ID of the user.
+    /// # Errors
     ///
-    /// # Returns
-    ///
-    /// Returns `true` if the record is successfully created, `false` otherwise.
-    pub async fn create(&self, user_id: &str) -> Result<(), rusql_alchemy::Error> {
+    /// Returns an error if the lookup or insert fails.
+    pub(crate) async fn create(&self, user_id: &str) -> Result<(), rusql_alchemy::Error> {
         if RussengerUser::get(kwargs!(facebook_user_id == user_id), &self.conn)
             .await?
             .is_none()
@@ -97,50 +50,13 @@ impl Query {
         Ok(())
     }
 
-    /// Sets the action for a user.
+    /// Sets the action path for a user.
     ///
-    /// # Arguments
+    /// Does nothing if the user does not exist.
     ///
-    /// * `user_id` - The ID of the user.
-    /// * `action` - The action to set.
+    /// # Errors
     ///
-    /// # Returns
-    ///
-    /// Returns `true` if the action is successfully set, `false` otherwise.
-    ///
-    /// # Examples
-    ///
-    /// ```rust
-    /// use russenger::prelude::*;
-    ///
-    /// async fn index(res: Res, req: Req) -> Result<()> {
-    ///     res.send(TextModel::new(&req.user, "What is your name: ")).await?;
-    ///     res.redirect("/get_user_input").await?;
-    ///
-    ///     Ok(())
-    /// }
-    ///
-    /// async fn get_user_input(res: Res, req: Req) -> Result<()> {
-    ///     let username: String = req.data.get_value()?;
-    ///     res.send(TextModel::new(&req.user, &format!("Hello : {username}"))).await?;
-    ///
-    ///     Ok(())
-    /// }
-    ///
-    /// #[tokio::main]
-    /// async fn main() -> Result<()> {
-    ///     App::init().await?
-    ///         .attach(
-    ///             router![
-    ///                  ("/",index),
-    ///                  ("/get_user_input", get_user_input)
-    ///             ]
-    ///          )
-    ///         .launch()
-    ///         .await?;
-    ///     Ok(())
-    /// }
-    /// ```
+    /// Returns an error if the database update fails.
     pub(crate) async fn set_path(
         &self,
         user_id: &str,
@@ -155,16 +71,14 @@ impl Query {
         Ok(())
     }
 
-    /// Retrieves the action for a user.
+    /// Returns a user's saved action path, or `None` if the user is not found.
     ///
-    /// # Arguments
+    /// Used internally to route incoming messages to the correct action.
     ///
-    /// * `user_id` - The ID of the user.
+    /// # Errors
     ///
-    /// # Returns
-    ///
-    /// Returns the action as an `Option<String>`. Returns `None` if the user is not found.
-    pub async fn get_path(&self, user_id: &str) -> Result<Option<String>> {
+    /// Returns an error if the database lookup fails.
+    pub(crate) async fn get_path(&self, user_id: &str) -> Result<Option<String>> {
         Ok(
             RussengerUser::get(kwargs!(facebook_user_id == user_id), &self.conn)
                 .await?

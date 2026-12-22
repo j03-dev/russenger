@@ -4,7 +4,7 @@ use crate::models::User;
 
 pub async fn index(res: Res, req: Req) -> Result<()> {
     res.send(TextModel::new(&req.user, "Hello")).await?;
-    let ref conn = req.query.conn;
+    let ref conn = req.db.conn;
     match User::get(kwargs!(russenger_user_id = req.user), conn).await? {
         Some(user) => {
             let text = TextModel::new(&req.user, format!("Hello {}", user.username));
@@ -21,7 +21,7 @@ pub async fn index(res: Res, req: Req) -> Result<()> {
 
 pub async fn register(res: Res, req: Req) -> Result<()> {
     let username: String = req.data.get_value()?;
-    let ref conn = req.query.conn;
+    let ref conn = req.db.conn;
     let user = User {
         russenger_user_id: req.user.clone(),
         username,

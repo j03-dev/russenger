@@ -1,132 +1,46 @@
-//! # Russenger Library
+//! # Russenger
 //!
-//! The Russenger library provides a set of modules and macros to help you build bots using the Russenger bot framework.
+//! A Rust library for building Facebook Messenger bots.
 //!
-//! ## Modules
+//! Russenger handles Messenger webhooks, user action routing, and response
+//! serialization, and integrates with [`rusql_alchemy`] for persistence.
 //!
-//! - `cli`: This module provides command-line interface utilities.
-//! - `core`: This module contains the core functionalities of the Russenger bot framework.
-//! - `prelude`: This module re-exports important traits and structs for convenience.
-//! - `query`: This module provides utilities for handling queries.
-//! - `response_models`: This module contains models for different types of responses.
+//! ## Quick start
 //!
-//! ## Macros
-//!
-//! - `action`: This proc macro is used to define an action.
-//! - `russenger::actions!`: This macro is used to register the actions for the main application.
-//!
-//! ## New Features
-//!
-//! - **Custom Models**: Developers can now use their own models with the Russenger library. This is made possible by the integration with rusql_alchemy, an ORM for sqlx. This means that models are defined in Rust code, eliminating the need to write SQL queries.
-//!
-//! ## Examples
-//!
-//! Creating a new action that sends a greeting message when the user input is "Hello":
-//!
-//! ```rust
+//! ```rust,no_run
 //! use russenger::prelude::*;
 //!
-//! #[derive(FromRow, Clone, Model)]
-//! pub struct Register {
-//!     #[field(primary_key = true, auto_increment = true)]
-//!     pub id: Integer,
-//!     #[field(foreign_key = "RussengerUser.facebook_user_id", unique = true)]
-//!     pub user_id: String,
-//!     #[field(size = 30, unique = true)]
-//!     pub username: String,
-//! }
-//!
 //! async fn index(res: Res, req: Req) -> Result<()> {
-//!     // Send a greeting message to the user
 //!     res.send(TextModel::new(&req.user, "Hello!")).await?;
-//!
-//!     // Check if the user is registered
-//!     if let Some(user_register) = Register::get(kwargs!(user_id = req.user), &req.query.conn).await {
-//!         // If the user is registered, send a personalized greeting message
-//!         res.send(TextModel::new(&req.user, &format!("Hello {}", user_register.username)))
-//!             .await?;
-//!     } else {
-//!         // If the user is not registered, ask for their name
-//!         res.send(TextModel::new(&req.user, "What is your name: "))
-//!             .await?;
-//!         // Set the next action to SignUp
-//!         res.redirect("/signup").await?;
-//!         return Ok(());
-//!     }
-//!
-//!     // If the user is registered, set the next action to GetUserInput
-//!     res.redirect("/get_user_input").await?;
-//!
 //!     Ok(())
 //! }
 //!
-//! async fn signup(res: Res, req: Req) -> Result<()> {
-//!     // Get the username from the user input
-//!     let username: String = req.data.get_value()?;
-//!
-//!     // Try to create a new Register record for the user
-//!     let message = if Register::create(kwargs!(user_id = req.user, username = username), &req.query.conn).await {
-//!         "Register success"
-//!     } else {
-//!         "Register failed"
-//!     };
-//!
-//!     // Send a message to the user indicating whether the registration was successful
-//!     res.send(TextModel::new(&req.user, message)).await?;
-//!
-//!     // Go back to the index action
-//!     index(res, req).await?;
-//!
-//!     Ok(())
-//! }
-//!
-//! async fn get_user_input(res: Res, req: Req) -> Result<()> {
-//!     // Define a closure that creates a new Payload for a given value
-//!     let payload = |value: &str| Payload::new("/next_action", Some(Data::new(value)));
-//!
-//!     // Create a QuickReplyModel with two options: "blue" and "red"
-//!     let quick_replies: Vec<QuickReply> = vec![
-//!         QuickReply::new("blue", None, payload("blue")),
-//!         QuickReply::new("red", None, payload("red")),
-//!     ];
-//!     let quick_reply_model = QuickReplyModel::new(&req.user, "choose one color", quick_replies);
-//!
-//!     // Send the QuickReplyModel to the user
-//!     res.send(quick_reply_model).await?;
-//!
-//!     Ok(())
-//! }
-//!
-//! async fn next_action(res: Res, req: Req) -> Result<()> {
-//!     // Get the color chosen by the user
-//!     let color: String = req.data.get_value()?;
-//!
-//!     // Send a message to the user confirming their choice
-//!     res.send(TextModel::new(&req.user, &color)).await?;
-//!
-//!     // Go back to the index action
-//!     index(res, req).await?;
-//!
-//!     Ok(())
-//! }
-//!
-//! #[tokio::main]
+//! #[tokio::main(flavor = "current_thread")]
 //! async fn main() -> Result<()> {
-//!     App::init().await?
-//!        .attach(
-//!             Router::new()
-//!                 .add("/", index)
-//!                 .add("/signup", signup)
-//!                 .add("/get_user_input", get_user_input)
-//!                 .add("/next_action", next_action)
-//!         )
+//!     let database = russenger::Database::new("sqlite://database.db").await?;
+//!     App::init(database, "PAGE_ACCESS_TOKEN".to_string(), None, None)
+//!         .await?
+//!         .attach(Router::new().add("/", index))
 //!         .launch()
 //!         .await?;
 //!     Ok(())
 //! }
 //! ```
 //!
-//! These examples demonstrate how to define an action, use custom models, and register actions for the main application.
+//! ## Modules
+//!
+//! - [`core`]: requests, responses, and routing.
+//! - [`db`]: database handle and user model.
+//! - [`prelude`]: common imports for applications.
+//! - [`response_models`]: Messenger response payloads.
+//! - [`services`]: webhook request types and handlers.
+//!
+//! ## Feature flags
+//!
+//! - `sqlite` (default): SQLite support.
+//! - `postgres`: PostgreSQL support.
+//! - `mysql`: MySQL support.
+//! - `turso`: Turso support.
 pub mod core;
 pub mod db;
 pub mod prelude;
@@ -137,7 +51,7 @@ pub mod error {
     pub type Result<T, E = Error> = std::result::Result<T, E>;
 }
 
-use crate::db::Query;
+use crate::db::Db;
 use actix_files as fs;
 use actix_web::{web, App as ActixApp, HttpServer};
 pub use core::router::Router;
@@ -168,16 +82,13 @@ impl ActionLock {
     }
 }
 
-/// # App State
+/// Application state and configuration for a Russenger bot.
 ///
-/// This module contains the `AppState` struct which is used to store the state of the application.
-///
-/// # Fields
-///
-/// * `query`: A `Query` that represents the query made by the user.
+/// `App` owns the database handle, the routing table, and the Facebook API
+/// credentials used by the webhook handlers.
 #[derive(Clone)]
 pub struct App {
-    query: Arc<Query>,
+    db: Arc<Db>,
     router: Arc<Router>,
     action_lock: ActionLock,
     facebook_api_version: String,
@@ -186,18 +97,30 @@ pub struct App {
 }
 
 impl App {
+    /// Creates a new application instance.
+    ///
+    /// # Arguments
+    ///
+    /// * `database` - The database used to store user action paths.
+    /// * `page_access_token` - The Facebook Page access token.
+    /// * `facebook_api_version` - The Graph API version; defaults to `"v19"`.
+    /// * `addr` - The address and port to bind; defaults to `("0.0.0.0", 5555)`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the application cannot be initialized.
     pub async fn init(
         database: Database,
         page_access_token: String,
         facebook_api_version: Option<String>,
         addr: Option<(&'static str, u16)>,
     ) -> Result<Self> {
-        let query = Query {
+        let db = Db {
             conn: database.conn,
         };
 
         Ok(Self {
-            query: query.into(),
+            db: db.into(),
             router: Arc::new(Router::new()),
             action_lock: ActionLock::default(),
             facebook_api_version: facebook_api_version
@@ -208,44 +131,29 @@ impl App {
         })
     }
 
-    /// `attach` method allows you to add a group of predefined routes (actions) to the application's router.
+    /// Adds routes from a [`Router`] to the application.
     ///
-    /// # Parameters
-    /// - `router`: A `Router` instance containing a set of routes to be attached.
-    ///
-    /// #  Examples
+    /// # Examples
     ///
     /// ```rust
     /// use russenger::prelude::*;
     ///
     /// async fn index(res: Res, req: Req) -> Result<()> {
     ///     res.send(TextModel::new(&req.user, "hello world")).await?;
-    ///     res.redirect("/next_action").await?;
     ///     Ok(())
     /// }
     ///
     /// async fn next_action(res: Res, req: Req) -> Result<()> {
     ///     let message: String = req.data.get_value()?;
-    ///     res.send(TextModel::new(&req.user, &message)).await?; // send the message to the user
+    ///     res.send(TextModel::new(&req.user, &message)).await?;
     ///     Ok(())
     /// }
     ///
-    /// pub fn group_actions() -> Router {
-    ///     Router::new()
-    ///        .add("/", index)
-    ///        .add("/next_action", next_action)
-    /// }
-    ///
-    /// #[tokio::main]
-    /// async fn main() -> Result<()> {
-    ///     App::init().await?
-    ///         .attach(group_actions()).await // Attach group actions to the application's router
-    ///         .launch().await?;
-    ///     Ok(())
-    /// }
+    /// let router = Router::new()
+    ///     .add("/", index)
+    ///     .add("/next_action", next_action);
+    /// # let _ = router;
     /// ```
-    ///
-    /// This method is useful for organizing your application's routes into modular and reusable groups.
     pub fn attach(mut self, router: Router) -> Self {
         Arc::get_mut(&mut self.router)
             .expect("Router already shared")
@@ -254,6 +162,11 @@ impl App {
         self
     }
 
+    /// Starts the HTTP server and listens for Facebook webhook events.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the server cannot start.
     pub async fn launch(self) -> error::Result<()> {
         run_server(self).await?;
         Ok(())

@@ -1,10 +1,12 @@
+//! Actix HTTP handlers for the Messenger webhook endpoints.
+
 use std::{io, str::FromStr, sync::Arc};
 
 use actix_web::{dev, get, post, web, HttpResponse};
 
 use crate::{
     core::{request::Req, response::Res, router::Router},
-    db::Query,
+    db::Db,
     error::Result,
     response_models::{data::Data, payload::Payload},
     App,
@@ -13,17 +15,17 @@ use crate::{
 use super::{InComingData, WebQuery};
 
 enum Message<'a> {
-    Payload(&'a str, &'a str, &'a str, Arc<Query>, String, String),
-    TextMessage(&'a str, &'a str, &'a str, Arc<Query>, String, String),
+    Payload(&'a str, &'a str, &'a str, Arc<Db>, String, String),
+    TextMessage(&'a str, &'a str, &'a str, Arc<Db>, String, String),
 }
 
 async fn handle(message: Message<'_>, router: Arc<Router>) -> Result<()> {
     match message {
-        Message::Payload(user, payload, host, query, version, token) => {
+        Message::Payload(user, payload, host, db, version, token) => {
             let payload = Payload::from_str(payload).unwrap_or_default();
             let data = payload.get_data();
-            let res = Res::new(user, query.clone(), version, token);
-            let req = Req::new(user, query, data, host);
+            let res = Res::new(user, db.clone(), version, token);
+            let req = Req::new(user, db, data, host);
             let path = payload.get_path();
             let action = router.routes.get(&path).ok_or_else(|| {
                 io::Error::new(
@@ -33,10 +35,10 @@ async fn handle(message: Message<'_>, router: Arc<Router>) -> Result<()> {
             })?;
             action(res, req).await?
         }
-        Message::TextMessage(user, text_message, host, query, version, token) => {
-            let path = query.get_path(user).await?.unwrap_or("/".to_string());
-            let res = Res::new(user, query.clone(), version, token);
-            let req = Req::new(user, query, Data::new(text_message), host);
+        Message::TextMessage(user, text_message, host, db, version, token) => {
+            let path = db.get_path(user).await?.unwrap_or("/".to_string());
+            let res = Res::new(user, db.clone(), version, token);
+            let req = Req::new(user, db, Data::new(text_message), host);
             let action = router.routes.get(&path).ok_or_else(|| {
                 io::Error::new(
                     io::ErrorKind::NotFound,
@@ -50,18 +52,20 @@ async fn handle(message: Message<'_>, router: Arc<Router>) -> Result<()> {
     Ok(())
 }
 
+/// Handles the `GET /webhook` verification request from Facebook.
 #[get("/webhook")]
 pub async fn webhook_verify(web_query: web::Query<WebQuery>) -> HttpResponse {
     web_query.get_hub_challenge()
 }
 
+/// Handles incoming `POST /webhook` Messenger events.
 #[post("/webhook")]
 pub async fn webhook_core(
     data: web::Json<InComingData>,
     app_state: web::Data<App>,
     conn: dev::ConnectionInfo,
 ) -> HttpResponse {
-    let query = app_state.query.clone();
+    let db = app_state.db.clone();
     let router = app_state.router.clone();
     let version = app_state.facebook_api_version.clone();
     let token = app_state.page_access_token.clone();
@@ -69,7 +73,7 @@ pub async fn webhook_core(
     let user = data.get_sender();
     let host = conn.host();
 
-    query.create(user).await.unwrap();
+    db.create(user).await.unwrap();
 
     if app_state.action_lock.lock(user).await {
         if let Some(message) = data.get_message() {
@@ -79,7 +83,7 @@ pub async fn webhook_core(
                     user,
                     quick_reply_payload,
                     host,
-                    query,
+                    db,
                     version.to_string(),
                     token.to_string(),
                 );
@@ -93,7 +97,7 @@ pub async fn webhook_core(
                     user,
                     &text,
                     host,
-                    query,
+                    db,
                     version.to_string(),
                     token.to_string(),
                 );
@@ -106,7 +110,7 @@ pub async fn webhook_core(
                 user,
                 postback_payload,
                 host,
-                query,
+                db,
                 version.to_string(),
                 token.to_string(),
             );

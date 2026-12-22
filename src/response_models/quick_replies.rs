@@ -1,113 +1,38 @@
-//! This module provides `QuickReply` and `QuickReplyModel` structs that represent a quick reply button and a message with quick reply buttons in a Messenger conversation.
+//! Quick reply responses.
 //!
-//! ## QuickReply Struct
+//! [`QuickReply`] describes one quick-reply button and [`QuickReplyModel`]
+//! sends a message with a list of quick replies.
 //!
-//! The `QuickReply` struct represents a quick reply button in a Messenger conversation. Quick replies provide a way to present a set of up to 13 buttons in-conversation that contain a title and optional image, and appear prominently above the composer.
-//!
-//! ### Fields
-//!
-//! * `content_type: String` - The type of content. In this case, it's always "text".
-//! * `title: String` - The title of the quick reply button.
-//! * `payload: String` - The payload of the quick reply button.
-//! * `image_url: String` - The URL of the image to be displayed on the quick reply button.
-//!
-//! ### Methods
-//!
-//! * `new(title: &str, image_url: &str, payload: Payload) -> Self` - Creates a new `QuickReply` instance.
-//!
-//! ## QuickReplyModel Struct
-//!
-//! The `QuickReplyModel` struct represents a message with quick reply buttons in a Messenger conversation.
-//!
-//! ### Fields
-//!
-//! * `messaging_type: String` - The type of messaging. For quick reply messages, this is always "RESPONSE".
-//! * `recipient: Recipient` - The recipient of the quick reply message.
-//! * `message: QuickMessage` - The message that contains the text and the quick reply buttons.
-//!
-//! ### Methods
-//!
-//! * `new(sender: &'q str, text: &'q str, quick_replies: Vec<QuickReply>) -> Self` - Creates a new `QuickReplyModel` instance.
-//!
-//! ## Examples
-//!
-//! Creating a `QuickReply` and a `QuickReplyModel`:
+//! # Examples
 //!
 //! ```rust
 //! use russenger::prelude::*;
 //!
 //! async fn index(res: Res, req: Req) -> Result<()> {
-//!     let data = Data::new("HelloWorld");
-//!     let payload = Payload::new("/hello_world", Some(data));
-//!     let quick_replies = vec![QuickReply::new("Button Title", Some(&"https://example.com/image.png".to_string()), payload)];
-//!     let quick_reply = QuickReplyModel::new(&req.user, "Choose an option:", quick_replies);
-//!     res.send(quick_reply).await?;
-//!
-//!     Ok(())
-//! }
-//!
-//!
-//! async fn hello_world(res: Res, req: Req) -> Result<()> {
-//!     let hello_world: String = req.data.get_value()?;
-//!     res.send(TextModel::new(&req.user, &hello_world)).await?;
-//!
-//!     Ok(())
-//! }
-//!
-//! #[tokio::main]
-//! async fn main() -> Result<()> {
-//!     App::init().await?
-//!         .attach(router![("/", index), ("/hello_world", hello_world)])
-//!         .launch()
-//!         .await?;
+//!     let payload = Payload::new("/hello_world", Some(Data::new("HelloWorld")));
+//!     let replies = vec![QuickReply::new("Button title", None, payload)];
+//!     let model = QuickReplyModel::new(&req.user, "Choose an option:", replies);
+//!     res.send(model).await?;
 //!     Ok(())
 //! }
 //! ```
 //!
-//! ## Returns
-//!
-//! A POST request to the Facebook API to send a quick reply button or a message with quick reply buttons.
-//!
-//! ## Reference
-//!
-//! [Facebook Messenger Platform - Quick Replies](https://developers.facebook.com/docs/messenger-platform/send-messages/quick-replies)
+//! [Facebook documentation](https://developers.facebook.com/docs/messenger-platform/send-messages/quick-replies)
 use serde::Serialize;
 
 use super::ResponseModel;
 use super::{payload::Payload, recipient::Recipient};
 
-/// `QuickReply` is a struct that represents a quick reply button in a Messenger conversation.
-///
-/// Quick replies provide a way to present a set of up to 13 buttons in-conversation that contain a title and optional image, and appear prominently above the composer.
-///
-/// # Fields
-///
-/// * `content_type: String` - The type of content. In this case, it's always "text".
-/// * `title: String` - The title of the quick reply button.
-/// * `payload: String` - The payload of the quick reply button.
-/// * `image_url: String` - The URL of the image to be displayed on the quick reply button.
-///
-/// # Methods
-///
-/// * `new(title: &str, image_url: &str, payload: Payload) -> Self` - Creates a new `QuickReply` instance.
+/// A quick-reply button shown above the message composer.
 ///
 /// # Examples
-///
-/// Creating a `QuickReply`:
 ///
 /// ```rust
 /// use russenger::prelude::*;
 ///
-/// let data = Data::new("HelloWorld");
-/// let payload = Payload::new("/hello_world", Some(data));
-/// let quick_reply = QuickReply::new("Button Title", Some(&"https://example.com/image.png".to_string()), payload);
-///
-/// async fn hello_world(res: Res, req: Req) -> Result<()> {
-///     let hello_world: String = req.data.get_value()?;
-///     res.send(TextModel::new(&req.user, &hello_world)).await?;
-///
-///     Ok(())
-/// }
+/// let payload = Payload::new("/hello_world", Some(Data::new("HelloWorld")));
+/// let reply = QuickReply::new("Button title", None, payload);
+/// # let _ = reply;
 /// ```
 #[derive(Serialize, Debug)]
 pub struct QuickReply {
@@ -118,30 +43,22 @@ pub struct QuickReply {
 }
 
 impl QuickReply {
-    /// Creates a new `QuickReply` instance.
+    /// Creates a new quick reply.
     ///
-    /// # Parameters
+    /// # Arguments
     ///
-    /// * `title: &str` - The title of the quick reply button.
-    /// * `image_url: &str` - The URL of the image to be displayed on the quick reply button.
-    /// * `payload: Payload` - The payload of the quick reply button.
-    ///
-    /// # Returns
-    ///
-    /// A new `QuickReply` instance.
+    /// * `title` - The button label.
+    /// * `image_url` - An optional image URL shown with the button.
+    /// * `payload` - The payload sent back when the button is pressed.
     ///
     /// # Examples
     ///
     /// ```rust
     /// use russenger::prelude::*;
+    ///
     /// let payload = Payload::new("/some_action", None);
-    /// let quick_reply = QuickReply::new("Button Title", Some(&"https://example.com/image.png".to_string()), payload);
-    ///
-    /// async fn some_action(res: Res, req: Req) -> Result<()> {
-    ///     res.send(TextModel::new(&req.user, "SomeAction")).await?;
-    ///
-    ///     Ok(())
-    /// }
+    /// let reply = QuickReply::new("Button title", None, payload);
+    /// # let _ = reply;
     /// ```
     pub fn new(title: impl ToString, image_url: Option<&String>, payload: Payload) -> Self {
         Self {
@@ -159,35 +76,21 @@ struct QuickMessage {
     quick_replies: Vec<QuickReply>,
 }
 
-/// `QuickReplyModel` is a struct that represents a message with quick reply buttons in a Messenger conversation.
-///
-/// # Fields
-///
-/// * `recipient: Recipient<'q>` - The recipient of the message.
-/// * `messaging_type: &'q str` - The type of messaging. In this case, it's always "RESPONSE".
-/// * `message: QuickMessage` - The message with quick reply buttons.
-///
-/// # Methods
-///
-/// * `new(sender: &'q str, message: &str, quick_replies: Vec<QuickReply>) -> Self` - Creates a new `QuickReplyModel` instance.
+/// A message containing quick-reply buttons.
 ///
 /// # Examples
-///
-/// Creating a `QuickReplyModel`:
 ///
 /// ```rust
 /// use russenger::prelude::*;
 ///
 /// async fn some_action(res: Res, req: Req) -> Result<()> {
 ///     let payload = Payload::new("/some_action", None);
-///     let quick_reply = QuickReply::new("Button Title", Some(&"https://example.com/image.png".to_string()), payload);
-///     let quick_reply_model = QuickReplyModel::new(&req.user, "Message Text", vec![quick_reply]);
-///     res.send(quick_reply_model).await?;
-///
+///     let reply = QuickReply::new("Button title", None, payload);
+///     let model = QuickReplyModel::new(&req.user, "Message text", vec![reply]);
+///     res.send(model).await?;
 ///     Ok(())
 /// }
 /// ```
-
 #[derive(Debug, Serialize)]
 pub struct QuickReplyModel<'q> {
     recipient: Recipient<'q>,
@@ -196,17 +99,13 @@ pub struct QuickReplyModel<'q> {
 }
 
 impl<'q> QuickReplyModel<'q> {
-    /// Creates a new `QuickReplyModel` instance.
+    /// Creates a new quick-reply message for `sender`.
     ///
-    /// # Parameters
+    /// # Arguments
     ///
-    /// * `sender: &'q str` - The user ID of the recipient.
-    /// * `message: &str` - The message text.
-    /// * `quick_replies: Vec<QuickReply>` - The quick reply buttons.
-    ///
-    /// # Returns
-    ///
-    /// A new `QuickReplyModel` instance.
+    /// * `sender` - The recipient's Facebook user ID.
+    /// * `message` - The message text shown with the quick replies.
+    /// * `quick_replies` - The quick-reply buttons.
     ///
     /// # Examples
     ///
@@ -214,14 +113,9 @@ impl<'q> QuickReplyModel<'q> {
     /// use russenger::prelude::*;
     ///
     /// let payload = Payload::new("/some_action", None);
-    /// let quick_reply = QuickReply::new("Button Title", Some(&"https://example.com/image.png".to_string()), payload);
-    /// let quick_reply_model = QuickReplyModel::new("send_id", "Message Text", vec![quick_reply]);
-    ///
-    /// async fn some_action(res: Res, req: Req) -> Result<()> {
-    ///     res.send(TextModel::new(&req.user, "SomeAction")).await?;
-    ///
-    ///     Ok(())
-    /// }
+    /// let reply = QuickReply::new("Button title", None, payload);
+    /// let model = QuickReplyModel::new("sender_id", "Message text", vec![reply]);
+    /// # let _ = model;
     /// ```
     pub fn new(
         sender: &'q str,

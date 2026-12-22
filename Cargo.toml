@@ -1,28 +1,40 @@
-[workspace]
-resolver = "2"
-members = ["russenger", "examples/*"]
+[package]
+name = "russenger"
+version = "0.3.1"
+edition = "2021"
+description = "A Rust library designed to simplify the handling of Facebook Messenger webhook responses."
+license = "Apache-2.0"
+documentation = "https://docs.rs/russenger/latest/russenger/"
+authors = ["FITAHIANA Nomeniavo Joe <24nomeniavo@gmail.com>"]
+keywords = ["facebook", "bot", "messenger", "rust"]
+categories = ["web-programming", "api-bindings"]
 
-[workspace.dependencies]
+
+[features]
+default = ["sqlite"]
+sqlite = ["rusql-alchemy/sqlite"]
+postgres = ["rusql-alchemy/postgres"]
+mysql = ["rusql-alchemy/mysql"]
+turso = ["rusql-alchemy/turso"]
+
+[dependencies]
 # Web framework and HTTP handling
 actix-web = "4"
-actix-files = "0.6.6"
-reqwest = "0.12.15"
+actix-files = "0.7.10"
+reqwest = { version = "0.13.5", features = ["json"] }
 
 # Async utilities
-tokio = "^1.43.0"
+tokio = "1.55.0"
 
 # Database
-sqlx = "0.8"
+sqlx = "0.9"
 
 # Serialization and Templating
-serde = "1.0"
+serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0.140"
 
 # Environment and Configuration
 dotenv = "0.15.0"
 
 # Orm
-rusql-alchemy = { version = "0.5.3", default-features = false }
-
-# Dev Deps
-russenger.path = "russenger"
+rusql-alchemy = { path = "../rusql-alchemy/rusql-alchemy", default-features = false }

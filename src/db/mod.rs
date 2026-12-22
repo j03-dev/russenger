@@ -50,11 +50,10 @@
 //! }
 //! ```
 //!
-mod models;
+pub mod models;
 
 use models::RussengerUser;
 use rusql_alchemy::prelude::*;
-use std::sync::Arc;
 
 use crate::error::Result;
 
@@ -74,7 +73,7 @@ use crate::error::Result;
 /// * `set_action`: This method updates the action of a user in the `russenger_user` table. It takes a user ID and an action as arguments and returns a boolean indicating whether the operation was successful.
 #[derive(Clone)]
 pub struct Query {
-    pub conn: Arc<Connection>,
+    pub conn: Connection,
 }
 
 /// Represents a query object used for database operations.
@@ -88,12 +87,12 @@ impl Query {
     /// # Returns
     ///
     /// Returns `true` if the record is successfully created, `false` otherwise.
-    pub async fn create(&self, user_id: &str) -> Result<()> {
+    pub async fn create(&self, user_id: &str) -> Result<(), rusql_alchemy::Error> {
         if RussengerUser::get(kwargs!(facebook_user_id == user_id), &self.conn)
             .await?
             .is_none()
         {
-            return RussengerUser::create(kwargs!(facebook_user_id = user_id), &self.conn).await;
+            RussengerUser::create(kwargs!(facebook_user_id = user_id), &self.conn).await?;
         }
         Ok(())
     }
@@ -142,12 +141,18 @@ impl Query {
     ///     Ok(())
     /// }
     /// ```
-    pub(crate) async fn set_path(&self, user_id: &str, path: &str) -> Result<()> {
-        let mut user = RussengerUser::get(kwargs!(facebook_user_id == user_id), &self.conn)
-            .await?
-            .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::NotFound, "user not found"))?;
-        user.action_path = path.to_owned();
-        user.update(&self.conn).await
+    pub(crate) async fn set_path(
+        &self,
+        user_id: &str,
+        path: &str,
+    ) -> Result<(), rusql_alchemy::Error> {
+        if let Some(mut user) =
+            RussengerUser::get(kwargs!(facebook_user_id == user_id), &self.conn).await?
+        {
+            user.action_path = path.to_owned();
+            user.update(&self.conn).await?;
+        }
+        Ok(())
     }
 
     /// Retrieves the action for a user.

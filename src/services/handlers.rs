@@ -75,21 +75,41 @@ pub async fn webhook_core(
         if let Some(message) = data.get_message() {
             if let Some(quick_reply) = message.get_quick_reply() {
                 let quick_reply_payload = quick_reply.get_payload();
-                let payload =
-                    Message::Payload(user, quick_reply_payload, host, query, version, token);
+                let payload = Message::Payload(
+                    user,
+                    quick_reply_payload,
+                    host,
+                    query,
+                    version.to_string(),
+                    token.to_string(),
+                );
                 let result = handle(payload, router).await;
                 result.unwrap_or_else(|err| {
                     eprintln!("Error handling quick reply payload: {:?}", err)
                 })
             } else {
                 let text = message.get_text();
-                let text_message = Message::TextMessage(user, &text, host, query, version, token);
+                let text_message = Message::TextMessage(
+                    user,
+                    &text,
+                    host,
+                    query,
+                    version.to_string(),
+                    token.to_string(),
+                );
                 let result = handle(text_message, router).await;
                 result.unwrap_or_else(|err| eprintln!("Error handling text message: {:?}", err))
             }
         } else if let Some(postback) = data.get_postback() {
             let postback_payload = postback.get_payload();
-            let payload = Message::Payload(user, postback_payload, host, query, version, token);
+            let payload = Message::Payload(
+                user,
+                postback_payload,
+                host,
+                query,
+                version.to_string(),
+                token.to_string(),
+            );
             let result = handle(payload, router).await;
             result.unwrap_or_else(|err| eprintln!("Error handling postback payload: {:?}", err))
         }

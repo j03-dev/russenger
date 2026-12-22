@@ -1,6 +1,4 @@
-//! The `response` module contains the `Res` struct that represents a response that can be sent to a user.
-//!
-//! The `Res` struct does not contain any fields.
+//! The [`Res`] type, used by handlers to send messages and redirect users.
 //!
 //! # Examples
 //!
@@ -20,11 +18,12 @@ use serde::Serialize;
 use std::sync::Arc;
 
 use crate::error::Result;
-use crate::{db::Query, response_models::ResponseModel};
+use crate::{db::Db, response_models::ResponseModel};
 
-/// The `Res` struct represents a response that can be sent to a user.
+/// A response handle for sending messages to the current user.
 ///
-/// It does not contain any fields.
+/// `Res` also tracks the sender ID so handlers can redirect the user to another
+/// action path.
 ///
 /// # Examples
 ///
@@ -43,16 +42,17 @@ use crate::{db::Query, response_models::ResponseModel};
 ///
 /// # Methods
 ///
-/// * `send`: Sends a response to a user. It takes a `ResponseModel` as an argument and returns a `SendResult`.
+/// * [`send`](Res::send): Sends a response model to the user.
+/// * [`redirect`](Res::redirect): Sets the user's next action path.
 pub struct Res {
-    query: Arc<Query>,
+    db: Arc<Db>,
     sender_id: String,
     facebook_api_version: String,
     page_access_token: String,
 }
 
 impl Res {
-    /// Sends a response to a user.
+    /// Sends a response model to the user.
     ///
     /// # Arguments
     ///
@@ -60,11 +60,12 @@ impl Res {
     ///
     /// # Returns
     ///
-    /// A `SendResult` that represents the result of the send operation.
+    /// The response body returned by the Facebook Graph API.
     ///
     /// # Errors
     ///
-    /// Returns `SendResult::Error` if the send operation fails.
+    /// Returns an error message if the request fails or the API returns a
+    /// non-success status.
     pub async fn send<T: ResponseModel>(&self, response_model: T) -> Result<String, String> {
         let url_api = format!(
             "https://graph.facebook.com/{version}/me/{endpoint}?access_token={token}",
@@ -85,22 +86,28 @@ impl Res {
         }
     }
 
+    /// Creates a new response handle.
     pub fn new(
         sender_id: &str,
-        query: Arc<Query>,
+        db: Arc<Db>,
         facebook_api_version: String,
         page_access_token: String,
     ) -> Self {
         Self {
-            query,
+            db,
             sender_id: sender_id.to_owned(),
             facebook_api_version,
             page_access_token,
         }
     }
 
+    /// Sets the user's saved action path for their next message.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the database update fails.
     pub async fn redirect(&self, path: &str) -> Result<()> {
-        self.query.set_path(&self.sender_id, path).await?;
+        self.db.set_path(&self.sender_id, path).await?;
         Ok(())
     }
 }

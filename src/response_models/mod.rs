@@ -1,45 +1,15 @@
-//! The `response_models` module contains various response models that can be sent to a user.
+//! Response models for the Messenger Send API.
 //!
-//! Each response model is represented by a struct that implements the `ResponseModel` trait.
-//!
-//! # Submodules
-//!
-//! * `button`: This module contains the `ButtonModel` struct.
-//! * `sender_action`: This module contains the `SenderActionModel` struct.
-//! * `generic`: This module contains the `GenericTemplateModel` struct.
-//! * `get_started`: This module contains the `GetStartedModel` struct.
-//! * `media`: This module contains the `MediaModel` struct.
-//! * `payload`: This module contains the `PayloadModel` struct.
-//! * `persistent_menu`: This module contains the `PersistentMenuModel` struct.
-//! * `quick_replies`: This module contains the `QuickRepliesModel` struct.
-//! * `recipient`: This module contains the `RecipientModel` struct.
-//! * `text`: This module contains the `TextModel` struct.
-//!
-//! # Traits
-//!
-//! * `ResponseModel`: This trait is implemented by all response models. It has a `get_endpoint` method that returns the endpoint to which the response should be sent.
-//!
-//! # Structs
-//!
-//! * `Page`: This struct represents a page of responses. It has a `next` method that moves to the next page and a `default` method that returns the first page.
-//!
-//! # Constants
-//!
-//! * `MAX_VALUE_AUTHORIZED`: The maximum value that is authorized.
-//! * `MIN_PAGE`: The minimum page number.
-//! * `MAX_PAGE`: The maximum page number.
+//! Each model serializes a Messenger message payload and implements
+//! [`ResponseModel`] so it can be sent with [`Res::send`](crate::core::response::Res::send).
 //!
 //! # Examples
-//!
-//! Sending a `TextModel` response:
 //!
 //! ```rust
 //! use russenger::prelude::*;
 //!
 //! async fn index(res: Res, req: Req) -> Result<()> {
-//!     let text_model = TextModel::new(&req.user, "Hello, user1!");
-//!     res.send(text_model).await?;
-//!
+//!     res.send(TextModel::new(&req.user, "Hello!")).await?;
 //!     Ok(())
 //! }
 //! ```
@@ -57,9 +27,12 @@ pub mod text;
 
 use serde::Serialize;
 
+/// A serializable response payload that can be sent to a Messenger user.
 pub trait ResponseModel: Serialize {
+    /// The Graph API endpoint used by [`Res::send`](crate::core::response::Res::send).
     const END_POINT: &'static str;
 
+    /// Returns the endpoint for this response model.
     fn get_endpoint(&self) -> &'static str {
         Self::END_POINT
     }
@@ -73,10 +46,12 @@ pub mod data {
     const MIN_PAGE: usize = 0;
     pub const MAX_PAGE: usize = 10;
 
+    /// A pagination range: `(start, end)`.
     #[derive(Debug, Clone, Serialize, Deserialize)]
     pub struct Page(pub usize, pub usize);
 
     impl Page {
+        /// Advances the page range by [`MAX_PAGE`] elements.
         pub fn next(&mut self) {
             self.0 += MAX_PAGE;
             self.1 += MAX_PAGE;
@@ -103,31 +78,20 @@ pub mod data {
         }
     }
 
-    /// The `Data` struct represents a data object with a value and an optional page.
+    /// Message data attached to a [`Payload`](super::payload::Payload) or request.
     ///
-    /// This struct is used to store and manipulate data. It contains a `value` field, which is a serialized JSON string, and a `page` field, which is an optional `Page` struct.
-    ///
-    /// # Fields
-    ///
-    /// * `value`: The value of the data. This is a serialized JSON string.
-    /// * `page`: The page of the data. This is an optional `Page` struct.
-    ///
-    /// # Methods
-    ///
-    /// * `new`: This method creates a new `Data`. It takes a value and an optional page as arguments, serializes the value into a JSON string, and returns a `Data` with the serialized string and the page.
-    /// * `get_value`: This method deserializes the value of the data into a specified type. It returns the deserialized value if it exists, or the default value of the type if it doesn't.
-    /// * `get_page`: This method returns the page of the data.
+    /// Values are serialized to JSON. Values longer than 500 characters are
+    /// truncated.
     ///
     /// # Examples
-    ///
-    /// Creating a new `Data` and using it to get the value and the page:
     ///
     /// ```rust
     /// use russenger::response_models::data::{Data, Page};
     ///
     /// let data = Data::new_with_page("value", Some(Page::default()));
-    /// let value: String = data.get_value();
+    /// let value: String = data.get_value().unwrap();
     /// let page = data.get_page();
+    /// # let _ = (value, page);
     /// ```
     #[derive(Debug, Default, Clone, Deserialize, Serialize)]
     pub struct Data {
@@ -136,29 +100,19 @@ pub mod data {
     }
 
     impl Data {
-        /// Creates a new `Data`.
-        ///
-        /// This method takes a value and an optional page as arguments, serializes the value into a JSON string, and returns a `Data` with the serialized string and the page.
-        ///
-        /// # Arguments
-        ///
-        /// * `value`: The value of the new data.
-        /// * `page`: The page of the new data.
-        ///
-        /// # Returns
-        ///
-        /// * `Data`: The created `Data`.
-        ///
+        /// Creates a new `Data` with no pagination.
         pub fn new(value: impl Serialize) -> Self {
             let value = serde_json::to_string(&value).unwrap_or_default().verify();
             Self { value, page: None }
         }
 
+        /// Creates a new `Data` with an optional pagination range.
         pub fn new_with_page(value: impl Serialize, page: Option<Page>) -> Self {
             let value = serde_json::to_string(&value).unwrap_or_default().verify();
             Self { value, page }
         }
 
+        /// Returns a copy of this data advanced to the next page.
         pub fn next(&self) -> Self {
             let mut page = self.page.clone().unwrap_or_default();
             page.next();
@@ -168,43 +122,35 @@ pub mod data {
             }
         }
 
-        /// Deserializes the value of the data into a specified type.
+        /// Deserializes the stored JSON value into `T`.
         ///
-        /// This method returns the deserialized value if it exists, or the default value of the type if it doesn't.
+        /// # Errors
         ///
-        /// # Returns
-        ///
-        /// * `T`: The deserialized value.
+        /// Returns an error if the stored value is not valid JSON for `T`.
         ///
         /// # Examples
         ///
-        /// Deserializing the value of the data into a `String`:
-        ///
         /// ```rust
-        /// use russenger::response_models::data::{Data, Page};
+        /// use russenger::response_models::data::Data;
         ///
-        /// let data = Data::new("value"());
-        /// let value: String = data.get_value();
+        /// let data = Data::new("value");
+        /// let value: String = data.get_value().unwrap();
+        /// assert_eq!(value, "value");
         /// ```
         pub fn get_value<T: for<'a> Deserialize<'a>>(&self) -> Result<T> {
             Ok(serde_json::from_str::<T>(&self.value)?)
         }
 
-        /// Returns the page of the data.
-        ///
-        /// # Returns
-        ///
-        /// * `Option<Page>`: The page of the data.
+        /// Returns the pagination range, if one is set.
         ///
         /// # Examples
-        ///
-        /// Getting the page of the data:
         ///
         /// ```rust
         /// use russenger::response_models::data::{Data, Page};
         ///
         /// let data = Data::new_with_page("value", Some(Page::default()));
         /// let page = data.get_page();
+        /// # let _ = page;
         /// ```
         pub fn get_page(&self) -> Option<Page> {
             self.page.clone()

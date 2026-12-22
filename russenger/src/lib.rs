@@ -182,49 +182,29 @@ pub struct App {
     action_lock: ActionLock,
     facebook_api_version: String,
     page_access_token: String,
-    addr: (String, u16),
+    addr: (&'static str, u16),
 }
 
 impl App {
-    /// `init` is method to create new `App` instance. in russenger
-    pub async fn init() -> Result<Self> {
-        let facebook_api_version = std::env::var("FACEBOOK_API_VERSION").unwrap_or("v19.0".into());
-        let page_access_token = std::env::var("PAGE_ACCESS_TOKEN")?;
-
-        let host = std::env::var("HOST").unwrap_or_else(|_| "0.0.0.0".into());
-        let port = std::env::var("PORT")
-            .ok()
-            .and_then(|p| p.parse().ok())
-            .unwrap_or(2453);
-
-        let database = {
-            #[cfg(not(feature = "turso"))]
-            {
-                let database_url = std::env::var("DATABASE_URL")?;
-                Database::new(&database_url).await?
-            }
-            #[cfg(feature = "turso")]
-            {
-                let path = std::env::var("DB_PATH")?;
-                let turso_db_url = std::env::var("TURSO_DB_URL")?;
-                let turso_auth_token = std::env::var("TURSO_AUTH_TOKEN")?;
-                Database::new_remote_replicate(&path, &turso_db_url, &turso_auth_token).await?
-            }
-        };
-        
-        database.migrate().await?;
-
+    pub async fn init(
+        database: Database,
+        page_access_token: String,
+        facebook_api_version: Option<String>,
+        addr: Option<(&'static str, u16)>,
+    ) -> Result<Self> {
         let query = Query {
-            conn: Arc::new(database.conn),
+            conn: database.conn,
         };
 
         Ok(Self {
             query: query.into(),
             router: Arc::new(Router::new()),
             action_lock: ActionLock::default(),
-            facebook_api_version,
+            facebook_api_version: facebook_api_version
+                .unwrap_or("v19".to_string())
+                .to_string(),
             page_access_token,
-            addr: (host, port),
+            addr: addr.unwrap_or(("0.0.0.0", 5555)),
         })
     }
 

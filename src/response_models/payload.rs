@@ -1,99 +1,37 @@
-//! This module provides a `Payload` struct that represents the payload of a request in a Messenger conversation.
+//! Postback and quick-reply payloads.
 //!
-//! ## Payload Struct
+//! A [`Payload`] contains an action path and optional [`Data`] sent back to
+//! the bot when a button or quick reply is pressed.
 //!
-//! The `Payload` struct represents the payload of a request in a Messenger conversation. The payload contains the path of the action to be performed and optional data associated with the action.
-//!
-//! ### Fields
-//!
-//! * `path: String` - The path of the action to be performed.
-//! * `data: Option<Data>` - The data associated with the action. This field is optional.
-//!
-//! ### Methods
-//!
-//! * `new<A: Action>(action: A, data: Option<Data>) -> Self` - Creates a new `Payload` instance. The `action` parameter is the action to be performed, and the `data` parameter is the data associated with the action.
-//! * `get_data(&self) -> Data` - Returns the data associated with the action. If there is no data, it returns the default value of `Data`.
-//!
-//! ## Examples
-//!
-//! Creating a `Payload` and getting its path and data:
+//! # Examples
 //!
 //! ```rust
 //! use russenger::prelude::*;
 //!
-//! async fn index (res: Res, req: Req) -> Result<()> {
-//!     let data = Data::new("HelloWorld");
-//!     let payload = Payload::new("/hello_world", Some(data));
-//!     res.send(GetStartedButtonModel::new(payload)).await?;
-//!
-//!     Ok(())
-//! }
-//!
-//! async fn hello_world(res: Res, req: Req) -> Result<()> {
-//!    let value: String = req.data.get_value()?;
-//!    res.send(TextModel::new(&req.user, &value)).await?;
-//!
-//!    Ok(())
-//! }
-//!
-//! #[tokio::main]
-//! async fn main() -> Result<()> {
-//!     App::init().await?
-//!         .attach(router![("/", index), ("/hello_world", hello_world)])
-//!         .launch()
-//!         .await?;
-//!     Ok(())
-//! }
+//! let data = Data::new("HelloWorld");
+//! let payload = Payload::new("/hello_world", Some(data));
+//! assert_eq!(payload.get_path(), "/hello_world");
 //! ```
-//!
-//! ## Implements
-//!
-//! * `FromStr`
-//! * `ToString`
-//! * `Default`
 use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
 
 use super::data::Data;
-/// `Payload` is a struct that represents the payload of a request in a Messenger conversation.
+/// An action path and optional data returned when a button is pressed.
 ///
-/// The payload contains the path of the action to be performed and optional data associated with the action.
-///
-/// # Fields
-///
-/// * `path: String` - The path of the action to be performed.
-/// * `data: Option<Data>` - The data associated with the action. This field is optional.
-///
-/// # Methods
-///
-/// * `new<A: Action>(action: A, data: Option<Data>) -> Self` - Creates a new `Payload` instance.
-///   The `action` parameter is the action to be performed, and the `data` parameter is the data associated with the action.
-/// * `get_data(&self) -> Data` - Returns the data associated with the action. If there is no data, it returns the default value of `Data`.
+/// `Payload` serializes to JSON when converted to a `String` and implements
+/// [`FromStr`] for parsing it back.
 ///
 /// # Examples
-///
-/// Creating a `Payload` and getting its path and data:
 ///
 /// ```rust
 /// use russenger::prelude::*;
 ///
-/// let data = Data::new("HelloWorld");
-/// let payload = Payload::new("/hello_world", Some(data));
-///
-/// async fn hello_world(res: Res, req: Req) -> Result<()> {
-///    let value: String = req.data.get_value()?;
-///    res.send(TextModel::new(&req.user, &value)).await?;
-///
-///    Ok(())
-/// }
+/// let payload = Payload::new("/hello_world", Some(Data::new("HelloWorld")));
+/// let json = payload.to_string();
+/// let parsed: Payload = json.parse().unwrap();
+/// assert_eq!(parsed.get_path(), "/hello_world");
 /// ```
-///
-/// # Implements
-///
-/// * `FromStr`
-/// * `ToString`
-/// * `Default`
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Payload {
     action_path: String,
@@ -101,16 +39,7 @@ pub struct Payload {
 }
 
 impl Payload {
-    /// Creates a new `Payload` instance.
-    ///
-    /// # Parameters
-    ///
-    /// * `action: A` - The action to be performed.
-    /// * `data: Option<Data>` - The data associated with the action.
-    ///
-    /// # Returns
-    ///
-    /// A new `Payload` instance.
+    /// Creates a new payload pointing to `action_path`.
     ///
     /// # Examples
     ///
@@ -118,13 +47,7 @@ impl Payload {
     /// use russenger::prelude::*;
     ///
     /// let payload = Payload::new("/some_action", None);
-    ///
-    /// async fn some_action(res: Res, req: Req) -> Result<()> {
-    ///    res.send(TextModel::new(&req.user, "SomeAction")).await?;
-    ///
-    ///    Ok(())
-    /// }
-    ///
+    /// assert_eq!(payload.get_path(), "/some_action");
     /// ```
     pub fn new(action_path: &str, data: Option<Data>) -> Self {
         Self {
@@ -133,20 +56,12 @@ impl Payload {
         }
     }
 
-    /// Returns the path associated with the payload.
-    ///
-    /// # Returns
-    ///
-    /// The path associated with the payload.
+    /// Returns the action path associated with the payload.
     pub fn get_path(&self) -> String {
         self.action_path.clone()
     }
 
-    /// Returns the data associated with the payload.
-    ///
-    /// # Returns
-    ///
-    /// The data associated with the payload.
+    /// Returns the attached data, or an empty [`Data`] if none was set.
     pub fn get_data(&self) -> Data {
         self.data.clone().unwrap_or_default()
     }

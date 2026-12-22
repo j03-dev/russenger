@@ -31,7 +31,7 @@ cargo install cargo-generate
 ### Create a New Project
 
 ```bash
-cargo generate --git https://github.com/j03-dev/russenger_template
+cargo generate --try-new-ui --git https://github.com/j03-dev/russenger
 ```
 
 ## Configuration

@@ -7,7 +7,7 @@ use {{project-name}}::routes;
 async fn main() -> Result<()> {
     let facebook_api_version = env::var("FACEBOOK_API_VERSION").ok();
     let page_access_token = env::var("PAGE_ACCESS_TOKEN").expect("cannot find 'PAGE_ACCESS_TOKEN'");
-    let databbase = {{project-name}}::db().await?;
+    let databbase = {{project-name}}::database().await?;
     App::init(databbase, page_access_token, facebook_api_version, None)
         .await?
         .attach(

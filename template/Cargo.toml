@@ -19,5 +19,9 @@ features = ["{{database}}"]
 default-features = false
 
 [dependencies]
+{% if database != "turso" -%}
 sqlx = "0.9"
+{% else -%}
+serde = "1.0"
+{% endif -%}
 tokio = "1.55.0"

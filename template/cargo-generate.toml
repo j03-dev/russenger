@@ -1,12 +1,8 @@
 [template]
 cargo_generate_version = ">=0.18.0"
 
-[placeholders]
-database = { type = "array", prompt = "select database", choices = [
-  "turso",
-  "postgress",
-  "sqlite",
-  "mysql",
-], default = [
-  "sqlite",
-] }
+[placeholders.database]
+type = "string"
+prompt = "Select a database backend:"
+choices = ["sqlite", "postgres", "mysql", "turso"]
+default = "sqlite"

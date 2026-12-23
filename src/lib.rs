@@ -115,13 +115,9 @@ impl App {
         facebook_api_version: Option<String>,
         addr: Option<(&'static str, u16)>,
     ) -> Result<Self> {
-        let db = Db {
-            conn: database.conn,
-        };
-
         Ok(Self {
-            db: db.into(),
-            router: Arc::new(Router::new()),
+            db: Db::new(database.conn).into(),
+            router: Router::new().into(),
             action_lock: ActionLock::default(),
             facebook_api_version: facebook_api_version
                 .unwrap_or("v19".to_string())

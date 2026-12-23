@@ -26,11 +26,13 @@ pub async fn register(res: Res, req: Req) -> Result<()> {
         russenger_user_id: req.user.clone(),
         username,
         ..Default::default()
-    }
-    .save(conn)
-    .await;
+    };
 
-    let message = if user.is_ok() { "Success" } else { "Failed" };
+    let message = if user.save(conn).await.is_ok() {
+        "Success"
+    } else {
+        "Failed"
+    };
 
     let text = TextModel::new(&req.user, message);
     res.send(text).await?;

@@ -33,6 +33,10 @@ pub struct Db {
 
 /// Represents a database handle used for database operations.
 impl Db {
+    pub(crate) fn new(conn: Connection) -> Self {
+        Self { conn }
+    }
+
     /// Creates a new user record if it does not already exist.
     ///
     /// Used internally when a webhook event is received.

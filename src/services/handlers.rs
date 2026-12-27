@@ -20,6 +20,12 @@ enum Message<'a> {
 }
 
 async fn handle(message: Message<'_>, router: Arc<Router>) -> Result<()> {
+    let not_found = |path: &str| {
+        io::Error::new(
+            io::ErrorKind::NotFound,
+            format!("Action not found for path {path}"),
+        )
+    };
     match message {
         Message::Payload(user, payload, host, db, version, token) => {
             let payload = Payload::from_str(payload).unwrap_or_default();
@@ -27,24 +33,14 @@ async fn handle(message: Message<'_>, router: Arc<Router>) -> Result<()> {
             let res = Res::new(user, db.clone(), version, token);
             let req = Req::new(user, db, data, host);
             let path = payload.get_path();
-            let action = router.routes.get(&path).ok_or_else(|| {
-                io::Error::new(
-                    io::ErrorKind::NotFound,
-                    format!("Action not found  for path {path}"),
-                )
-            })?;
+            let action = router.routes.get(&path).ok_or_else(|| not_found(&path))?;
             action(res, req).await?
         }
         Message::TextMessage(user, text_message, host, db, version, token) => {
             let path = db.get_path(user).await?.unwrap_or("/".to_string());
             let res = Res::new(user, db.clone(), version, token);
             let req = Req::new(user, db, Data::new(text_message), host);
-            let action = router.routes.get(&path).ok_or_else(|| {
-                io::Error::new(
-                    io::ErrorKind::NotFound,
-                    format!("Action not found  for path {path}"),
-                )
-            })?;
+            let action = router.routes.get(&path).ok_or_else(|| not_found(&path))?;
             action(res, req).await?
         }
     }
